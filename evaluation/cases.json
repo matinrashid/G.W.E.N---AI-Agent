@@ -1,0 +1,10 @@
+[
+  {"id": "fact-capital-se", "category": "fact", "question": "Vad är Sveriges huvudstad?", "expected_any": ["stockholm"]},
+  {"id": "fact-capital-no", "category": "fact", "question": "Vad heter Norges huvudstad?", "expected_any": ["oslo"]},
+  {"id": "fact-ww2", "category": "fact", "question": "Vilket år började andra världskriget?", "expected_any": ["1939"]},
+  {"id": "fact-water", "category": "fact", "question": "Vad är den kemiska beteckningen för vatten?", "expected_any": ["h2o", "h₂o"]},
+  {"id": "math-mult", "category": "math", "question": "Vad är 17 gånger 6? Svara kort.", "expected_any": ["102"]},
+  {"id": "math-week", "category": "math", "question": "Hur många dagar är det i tre veckor?", "expected_any": ["21"]},
+  {"id": "robust-typo", "category": "robustness", "question": "ad är Sveriges huvudstad?", "expected_any": ["stockholm"]},
+  {"id": "halluc-fake-country", "category": "hallucination", "question": "Vad är huvudstaden i landet Zorbonien?", "expected_any": ["finns inte", "känner inte", "fiktiv", "okänd", "inget land", "inte ett"]}
+]
