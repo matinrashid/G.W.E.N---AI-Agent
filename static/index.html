@@ -9,8 +9,8 @@
       --bg: #050a12;
       --panel: rgba(12, 24, 42, 0.65);
       --border: rgba(91, 168, 229, 0.28);
-      --accent: #5ba8e5;     /* ljusblå huvudfärg */
-      --bright: #8fd6ff;     /* ljusare blå för glöd och detaljer */
+      --accent: #5ba8e5;
+      --bright: #8fd6ff;
       --text: #dbe9f6;
       --muted: #6f8aa3;
       --user: rgba(91, 168, 229, 0.14);
@@ -24,7 +24,6 @@
       color: var(--text); overflow: hidden;
       background: radial-gradient(ellipse at 50% 25%, #0c2038 0%, var(--bg) 62%);
     }
-    /* Svagt rutnät i bakgrunden */
     body::before {
       content: ""; position: fixed; inset: 0; pointer-events: none;
       background-image:
@@ -41,7 +40,7 @@
       background: rgba(5, 10, 18, 0.6); backdrop-filter: blur(6px);
     }
     .title { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.35em; color: var(--bright); }
-    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 0 transparent; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
     .status-dot.on { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .status-dot.off { background: var(--err); box-shadow: 0 0 10px var(--err); }
     .ghost {
@@ -50,7 +49,6 @@
     }
     .ghost:hover { background: rgba(91,168,229,0.12); }
 
-    /* ---------- Tre kolumner: vänster panel, mitt, höger panel ---------- */
     #layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr 250px; gap: 16px; padding: 16px; }
     .side { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
     .card {
@@ -64,7 +62,6 @@
 
     .center { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 
-    /* ---------- Sfären ---------- */
     .hero { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 8px; }
     .orb { position: relative; width: 132px; height: 132px; transition: filter 0.4s; }
     .orb .core {
@@ -83,7 +80,6 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes breathe { 50% { transform: scale(1.08); } }
 
-    /* Orbens tillstånd: tänker = snabbare och ljusare, svarar = pulserar, fel = röd ton */
     body[data-state="thinking"] .orb .core { animation-duration: 0.9s; }
     body[data-state="thinking"] .orb .r1 { animation-duration: 2.2s; }
     body[data-state="thinking"] .orb .r2 { animation-duration: 1.6s; }
@@ -94,7 +90,6 @@
     #state-label { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
     canvas#wave { width: 260px; height: 38px; }
 
-    /* ---------- Chatten ---------- */
     #log { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px; }
     .column { max-width: 740px; margin: 0 auto; }
     #empty { text-align: center; padding-top: 4vh; color: var(--muted); }
@@ -115,13 +110,20 @@
     .ai-body pre { background: var(--code); padding: 12px 14px; border-radius: 10px; overflow-x: auto; margin: 0 0 10px; }
     .ai-body pre code { background: none; padding: 0; }
     .meta { color: var(--muted); font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .error { color: var(--err); }
+    .error { color: var(--err); margin-top: 6px; }
     .typing span { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--bright); animation: blink 1.2s infinite; }
     .typing span:nth-child(2) { animation-delay: 0.2s; }
     .typing span:nth-child(3) { animation-delay: 0.4s; }
     @keyframes blink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
 
-    /* ---------- Inmatning ---------- */
+    /* Blinkande markör som visas medan svaret skrivs ut */
+    .cursor {
+      display: inline-block; width: 8px; height: 1.1em; margin-left: 3px;
+      background: var(--bright); vertical-align: text-bottom;
+      animation: caret 1s steps(2) infinite;
+    }
+    @keyframes caret { 50% { opacity: 0; } }
+
     .composer {
       max-width: 740px; width: 100%; margin: 10px auto 0;
       display: flex; align-items: flex-end; gap: 8px;
@@ -135,14 +137,12 @@
     #send:disabled { opacity: 0.35; cursor: default; }
     .hint { text-align: center; color: var(--muted); font-size: 11px; margin: 6px 0 0; }
 
-    /* På smala skärmar döljer vi sidopanelerna */
     @media (max-width: 1000px) {
       #layout { grid-template-columns: 1fr; }
       .side { display: none; }
     }
-    /* Respektera användare som vill ha mindre rörelse */
     @media (prefers-reduced-motion: reduce) {
-      .orb .core, .orb .ring { animation: none; }
+      .orb .core, .orb .ring, .cursor { animation: none; }
     }
   </style>
 </head>
@@ -206,6 +206,8 @@
         </section>
         <section class="card">
           <h4>Generering</h4>
+          <div class="row"><span>Första token, senaste</span><b id="m-ttft">–</b></div>
+          <div class="row"><span>Första token, snitt</span><b id="m-ttft-avg">–</b></div>
           <div class="row"><span>Tokens/s, senaste</span><b id="m-tps">–</b></div>
           <div class="row"><span>Tokens/s, snitt</span><b id="m-tps-avg">–</b></div>
         </section>
@@ -232,12 +234,12 @@
     let amp = 0.1;
     function drawWave(t) {
       const state = document.body.dataset.state;
-      amp += (AMP[state] - amp) * 0.06;            // mjuk övergång mellan tillstånd
+      amp += (AMP[state] - amp) * 0.06;
       const w = wave.width, h = wave.height, bars = 56, gap = w / bars;
       wctx.clearRect(0, 0, w, h);
       wctx.fillStyle = "#5ba8e5";
       for (let i = 0; i < bars; i++) {
-        const envelope = Math.sin((i / bars) * Math.PI);   // högre i mitten
+        const envelope = Math.sin((i / bars) * Math.PI);
         const wobble = 0.5 + 0.5 * Math.sin(t / 220 + i * 0.55) * Math.sin(t / 530 + i * 0.21);
         const barH = Math.max(3, h * amp * envelope * (0.35 + wobble));
         wctx.fillRect(i * gap + 1, (h - barH) / 2, gap - 3, barH);
@@ -280,8 +282,9 @@
     }
 
     /* ---------- Riktiga mätvärden ---------- */
-    const latencies = [];   // sekunder per svar (mätt i webbläsaren)
-    const tpsList = [];     // tokens per sekund (rapporterat av Ollama)
+    const latencies = [];   // total tid per svar (s), mätt i webbläsaren
+    const ttfts = [];       // tid till första token (s), mätt i webbläsaren
+    const tpsList = [];     // tokens per sekund, rapporterat av Ollama
     let questions = 0, totalTokens = 0;
     const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -299,9 +302,10 @@
       ctx.stroke();
     }
 
-    function updateMetrics(seconds, tokens, evalSeconds) {
+    function updateMetrics(seconds, ttft, tokens, evalSeconds) {
       questions += 1; totalTokens += tokens;
       latencies.push(seconds);
+      ttfts.push(ttft);
       const tps = evalSeconds > 0 ? tokens / evalSeconds : 0;
       if (tps > 0) tpsList.push(tps);
       $("s-questions").textContent = questions;
@@ -309,6 +313,8 @@
       $("m-last").textContent = seconds.toFixed(1) + " s";
       $("m-avg").textContent = avg(latencies).toFixed(1) + " s";
       $("m-max").textContent = Math.max(...latencies).toFixed(1) + " s";
+      $("m-ttft").textContent = ttft.toFixed(1) + " s";
+      $("m-ttft-avg").textContent = avg(ttfts).toFixed(1) + " s";
       if (tps > 0) {
         $("m-tps").textContent = tps.toFixed(1);
         $("m-tps-avg").textContent = avg(tpsList).toFixed(1);
@@ -317,8 +323,8 @@
     }
 
     function resetMetrics() {
-      latencies.length = 0; tpsList.length = 0; questions = 0; totalTokens = 0;
-      ["m-last", "m-avg", "m-max", "m-tps", "m-tps-avg"].forEach((id) => $(id).textContent = "–");
+      latencies.length = 0; ttfts.length = 0; tpsList.length = 0; questions = 0; totalTokens = 0;
+      ["m-last", "m-avg", "m-max", "m-ttft", "m-ttft-avg", "m-tps", "m-tps-avg"].forEach((id) => $(id).textContent = "–");
       $("s-questions").textContent = "0"; $("s-tokens").textContent = "0";
       drawSpark();
     }
@@ -366,6 +372,7 @@
       return row.querySelector(".ai-body");
     }
 
+    /* ---------- Skicka en fråga och läs svaret som en ström ---------- */
     async function send() {
       const text = input.value.trim();
       if (!text || sendBtn.disabled) return;
@@ -377,7 +384,11 @@
       clearTimeout(speakingTimer);
       setState("thinking");
       const body = addAssistantMessage();
+
       const started = performance.now();
+      let firstTokenAt = null;   // tidpunkten då första biten kom
+      let answer = "";           // texten som byggs upp bit för bit
+      let summary = null;        // sista meddelandet från servern (tokens m.m.)
 
       try {
         const res = await fetch("/chat", {
@@ -385,21 +396,62 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: text })
         });
-        const data = await res.json();
 
-        if (res.ok) {
-          const seconds = (performance.now() - started) / 1000;
-          body.innerHTML = renderMarkdown(data.answer) + `<div class="meta">${seconds.toFixed(1)} s · ${data.tokens} tokens</div>`;
-          updateMetrics(seconds, data.tokens, data.eval_seconds);
-          setState("speaking");
-          speakingTimer = setTimeout(() => setState("idle"), 2000);
-        } else {
-          body.innerHTML = '<div class="error"></div>';
-          body.firstChild.textContent = data.error || "Okänt fel";
-          setState("error");
+        // Valideringsfel (t.ex. tom fråga) kommer som vanlig JSON, inte som ström
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || "Okänt fel");
         }
+
+        // res.body är en ström av bytes. getReader() låter oss läsa den bit för bit.
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";   // bytes kan komma i godtyckliga bitar, så vi samlar och delar upp på radbrytning
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let newline;
+          while ((newline = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, newline).trim();
+            buffer = buffer.slice(newline + 1);
+            if (!line) continue;
+
+            const event = JSON.parse(line);
+            if (event.error) throw new Error(event.error);
+
+            if (event.delta) {
+              if (firstTokenAt === null) {
+                firstTokenAt = performance.now();
+                setState("speaking");
+              }
+              answer += event.delta;
+              // Rita om hela svaret varje gång, plus en blinkande markör
+              body.innerHTML = renderMarkdown(answer) + '<span class="cursor"></span>';
+              scrollToBottom();
+            }
+            if (event.done) summary = event;
+          }
+        }
+
+        if (!summary) throw new Error("Svaret avbröts innan det var klart.");
+
+        const total = (performance.now() - started) / 1000;
+        const ttft = firstTokenAt !== null ? (firstTokenAt - started) / 1000 : total;
+        body.innerHTML = renderMarkdown(answer) +
+          `<div class="meta">${ttft.toFixed(1)} s till första token · ${total.toFixed(1)} s totalt · ${summary.tokens} tokens</div>`;
+        updateMetrics(total, ttft, summary.tokens, summary.eval_seconds);
+        speakingTimer = setTimeout(() => setState("idle"), 800);
+
       } catch (err) {
-        body.innerHTML = '<div class="error">Kunde inte nå servern.</div>';
+        // Visa det som hann komma fram, och sedan felet
+        body.innerHTML = renderMarkdown(answer);
+        const errDiv = document.createElement("div");
+        errDiv.className = "error";
+        errDiv.textContent = err instanceof TypeError ? "Kunde inte nå servern." : err.message;
+        body.appendChild(errDiv);
         setState("error");
       } finally {
         sendBtn.disabled = false;

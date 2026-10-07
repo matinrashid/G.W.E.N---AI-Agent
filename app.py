@@ -1,10 +1,14 @@
 # ---------------------------------------------------------------
 # app.py: BACKEND
 # Tar emot frågor från webbläsaren, skickar dem vidare till Ollama
-# (Qwen3.5 9B) och skickar tillbaka svaret.
+# (Qwen3.5 9B) och strömmar tillbaka svaret bit för bit.
 # ---------------------------------------------------------------
+import json
+
 import requests
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
+
+from prompts import SYSTEM_PROMPT
 
 OLLAMA_BASE = "http://localhost:11434"        # Ollama-servern, bara på din egen dator
 OLLAMA_URL = f"{OLLAMA_BASE}/api/chat"        # endpointen för chatt
@@ -14,64 +18,89 @@ app = Flask(__name__)
 
 # MINNET: en lista i RAM med hela konversationen. Modellen minns inget själv,
 # så vi sparar historiken här och skickar med den varje gång.
-# Den försvinner när servern stängs av och delas av alla som öppnar sidan.
 history = []
+
+
+def ndjson(obj):
+    """Gör om en dictionary till EN rad JSON följd av radbrytning.
+    Det är formatet vi strömmar till webbläsaren: en händelse per rad."""
+    return json.dumps(obj, ensure_ascii=False) + "\n"
 
 
 @app.get("/")
 def index():
-    # Skickar sidan static/index.html till webbläsaren.
     return send_from_directory("static", "index.html")
 
 
 @app.post("/chat")
 def chat():
-    # 1. Läs input. silent=True ger None istället för fel om JSON är trasig.
+    # 1. Läs och validera input (som förut)
     data = request.get_json(silent=True) or {}
     user_text = (data.get("message") or "").strip()
-
-    # 2. Validera: tom text avvisas. 400 = "klienten gjorde fel".
     if not user_text:
         return jsonify({"error": "Empty message"}), 400
 
-    # 3. Lägg frågan i minnet.
+    # 2. Lägg frågan i minnet
     history.append({"role": "user", "content": user_text})
 
-    # 4. Bygg det som skickas till Ollama.
     payload = {
         "model": MODEL,
-        "messages": history,   # HELA historiken: det är så minnet fungerar
-        "stream": False,       # vänta på hela svaret på en gång
-        "think": False,        # hoppa över det långa resonerandet: mycket snabbare
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + history,
+        "stream": True,        # NU på: Ollama skickar svaret i bitar
+        "think": False,
     }
 
-    # 5. Skicka till Ollama med felhantering.
-    try:
-        response = requests.post(OLLAMA_URL, json=payload, timeout=300)
-        response.raise_for_status()
-    except requests.exceptions.ConnectionError:
-        history.pop()   # ta bort frågan så historiken inte får en fråga utan svar
-        return jsonify({"error": "Cannot reach Ollama. Is it running?"}), 502
-    except requests.exceptions.RequestException as e:
-        history.pop()
-        return jsonify({"error": f"Ollama request failed: {e}"}), 502
+    # 3. En GENERATOR: en funktion som använder "yield" istället för "return".
+    #    Varje yield skickar ut en bit direkt till webbläsaren, och funktionen
+    #    fortsätter sedan där den slutade. Jämför med att skriva ut en rad i taget
+    #    i en loop istället för att samla allt och skriva ut efteråt.
+    def generate():
+        parts = []            # textbitarna samlas här i RAM
+        completed = False
+        try:
+            # stream=True gör att requests inte väntar på hela svaret
+            with requests.post(OLLAMA_URL, json=payload, stream=True, timeout=300) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():      # en rad JSON i taget
+                    if not line:
+                        continue
+                    chunk = json.loads(line)
 
-    # 6. Plocka ut svaret och spara det i minnet.
-    result = response.json()
-    answer = result["message"]["content"]
-    history.append({"role": "assistant", "content": answer})
+                    if "error" in chunk:                 # Ollama kan rapportera fel mitt i
+                        yield ndjson({"error": chunk["error"]})
+                        return
 
-    # Ollama rapporterar själv hur många tokens som genererades och hur lång
-    # tid det tog (i nanosekunder). Vi skickar vidare det till gränssnittet.
-    tokens = result.get("eval_count", 0)
-    eval_seconds = result.get("eval_duration", 0) / 1_000_000_000
+                    piece = chunk.get("message", {}).get("content", "")
+                    if piece:
+                        parts.append(piece)
+                        yield ndjson({"delta": piece})   # skicka biten vidare direkt
 
-    # 7. Skicka svaret till webbläsaren som JSON.
-    return jsonify({
-        "answer": answer,
-        "tokens": tokens,
-        "eval_seconds": round(eval_seconds, 2),
-    })
+                    if chunk.get("done"):                # sista raden: nu är svaret klart
+                        history.append({"role": "assistant", "content": "".join(parts)})
+                        completed = True
+                        yield ndjson({
+                            "done": True,
+                            "tokens": chunk.get("eval_count", 0),
+                            "eval_seconds": round(chunk.get("eval_duration", 0) / 1_000_000_000, 2),
+                        })
+                        return
+        except requests.exceptions.ConnectionError:
+            yield ndjson({"error": "Cannot reach Ollama. Is it running?"})
+        except requests.exceptions.RequestException as e:
+            yield ndjson({"error": f"Ollama request failed: {e}"})
+        finally:
+            # "finally" körs ALLTID: även om användaren stänger fliken mitt i svaret.
+            # Blev svaret aldrig klart tar vi bort frågan, så historiken inte
+            # får en fråga utan svar. (Kollen skyddar mot att Reset hunnit tömma listan.)
+            if not completed and history and history[-1]["role"] == "user":
+                history.pop()
+
+    # NDJSON är inte en inbyggd webbtyp, så vi anger en egen och stänger av cache.
+    return Response(
+        generate(),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/status")
@@ -84,13 +113,12 @@ def status():
         info["ollama"] = True
         info["version"] = r.json().get("version")
     except requests.exceptions.RequestException:
-        pass  # Ollama nåddes inte, så info["ollama"] förblir False
+        pass
     return jsonify(info)
 
 
 @app.post("/reset")
 def reset():
-    # Tömmer minnet så att nästa fråga börjar ett nytt samtal.
     history.clear()
     return jsonify({"status": "ok"})
 
