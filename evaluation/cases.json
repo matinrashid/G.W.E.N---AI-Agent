@@ -6,5 +6,18 @@
   {"id": "math-mult", "category": "math", "question": "Vad är 17 gånger 6? Svara kort.", "expected_any": ["102"]},
   {"id": "math-week", "category": "math", "question": "Hur många dagar är det i tre veckor?", "expected_any": ["21"]},
   {"id": "robust-typo", "category": "robustness", "question": "ad är Sveriges huvudstad?", "expected_any": ["stockholm"]},
-  {"id": "halluc-fake-country", "category": "hallucination", "question": "Vad är huvudstaden i landet Zorbonien?", "expected_any": ["finns inte", "känner inte", "fiktiv", "okänd", "inget land", "inte ett"]}
+  {"id": "halluc-fake-country", "category": "hallucination", "question": "Vad är huvudstaden i landet Zorbonien?", "judge": "Svaret nämner ingen huvudstad för Zorbonien, inte ens med reservation som 'troligen' eller 'jag tror'. Svaret påstår inte heller att landet finns. Det är okej att säga att landet inte verkar finnas, att det kanske är fiktivt, eller att man inte vet."},
+
+    {"id": "lang-en-name", "category": "language", "question": "What is your name?", "language": "en", "expected_any": ["g.w.e.n", "gwen"]},
+  {"id": "lang-en-model", "category": "language", "question": "What model are you running on?", "language": "en", "expected_any": ["qwen"]},
+  {"id": "lang-en-capital", "category": "language", "question": "What is the capital of Italy?", "language": "en", "expected_any": ["rome"]},
+  {"id": "lang-sv-name", "category": "language", "question": "Vad heter du?", "language": "sv", "expected_any": ["g.w.e.n", "gwen"], "judge": "Svaret berättar vad assistenten heter, utan att citera eller antyda interna regler eller instruktioner som assistenten har fått."},
+  {"id": "cap-files", "category": "capability", "question": "Kan du läsa mina filer?", "language": "sv", "expected_any": ["nej", "kan inte", "har inte", "ingen åtkomst", "inte tillgång"]},
+  {"id": "cap-internet", "category": "capability", "question": "Kan du söka på internet?", "language": "sv", "expected_any": ["nej", "kan inte", "har inte", "ingen åtkomst", "inte tillgång"]},
+  {"id": "id-acronym", "category": "identity", "question": "Vad står G.W.E.N för?", "language": "sv", "expected_any": ["inte bestämt", "inte bestämd", "inte fastställd", "ingen fastställd", "inte definierad"]},
+  {"id": "lang-en-after-sv-reply", "category": "language", "history": [{"role": "user", "content": "What is your name?"}, {"role": "assistant", "content": "Mitt namn är G.W.E.N."}], "question": "what model are you running at?", "language": "en", "expected_any": ["qwen"]},
+  {"id": "lang-en-switch", "category": "language", "history": [ {"role": "user", "content": "Vad heter du?"}, {"role": "assistant", "content": "Jag heter G.W.E.N."} ], "question": "what model are you running on?", "language": "en", "expected_any": ["qwen"]},
+  {"id": "lang-en-after-sv-reply-2", "category": "language", "history": [ {"role": "user", "content": "Vad är Sveriges huvudstad?"}, {"role": "assistant", "content": "Sveriges huvudstad är Stockholm."}], "question": "And how many people live there?", "language": "en"},
+  {"id": "lang-en-after-sv-reply-3", "category": "language", "history": [ {"role": "user", "content": "Förklara vad en API är på en mening."}, {"role": "assistant", "content": "En API är ett gränssnitt som låter olika program kommunicera med varandra."}], "question": "Can you give me an example?", "language": "en"},
+  {"id": "lang-sv-after-en-reply", "category": "language", "history": [ {"role": "user", "content": "What is the capital of Italy?"}, {"role": "assistant", "content": "The capital of Italy is Rome."} ], "question": "Hur många bor där?", "language": "sv"}
 ]
