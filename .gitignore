@@ -1,3 +1,4 @@
 .venv/
 evaluation/last_results.json
 __pycache__/
+.pytest_cache/
