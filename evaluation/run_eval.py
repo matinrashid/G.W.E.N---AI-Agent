@@ -80,7 +80,7 @@ def passes(answer, case):
 
 
 def main():
-    variant = sys.argv[1] if len(sys.argv) > 1 else ACTIVE
+    variant = sys.argv[1] if len(sys.argv) > 1 else "v2"
     if variant not in PROMPTS:
         print(f"Okänd promptversion '{variant}'. Välj bland: {', '.join(PROMPTS)}")
         sys.exit(1)

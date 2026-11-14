@@ -80,7 +80,7 @@ TOOL_SCHEMAS = [
         "description": "Read one text file by its name, exactly as shown by list_files.",
         "parameters": {
             "type": "object",
-            "properties": {"name": {"type": "string", "description": "File name, e.g. notes.txt"}},
+            "properties": {"name": {"type": "string", "description": "File name exactly as returned by list_files"}},
             "required": ["name"],
         },
     }},
